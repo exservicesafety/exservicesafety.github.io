@@ -243,3 +243,8 @@ input[type=date] { width: 100%; font: inherit; padding: 13px 14px; border: 1.5px
 .cal .cd.rs { background: #e8f0fe; border-color: #e8f0fe; } .cal .cd.rs small { color: #174ea6; }
 .cal .cd.today { border-color: var(--navy); }
 .cal .cd.on { background: var(--orange); border-color: var(--orange); color: #fff; } .cal .cd.on small { color: #fff; }
+
+/* 여러 소속을 관리하는 관리감독자: 소속 바꾸기 */
+.osw { display: flex; gap: 6px; background: #e1e7ef; border-radius: 14px; padding: 4px; margin-bottom: 14px; }
+.osw button { flex: 1; font: inherit; font-size: 16px; font-weight: 800; border: 0; background: transparent; color: var(--muted); padding: 12px 6px; border-radius: 11px; word-break: keep-all; }
+.osw button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }

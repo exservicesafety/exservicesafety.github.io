@@ -7,6 +7,7 @@
 (function () {
   'use strict';
   var CFG = window.TBM_CONFIG || {};
+  var APP_VER = 'v19';   // 앱스크립트 APP_VERSION과 같아야 함 (내 정보 화면 맨 아래에 표시)
   var app = document.getElementById('app');
   var KEY = 'tbm_emp_no', TKEY = 'tbm_token';
   var state = { user: null, home: null, flow: null };
@@ -69,6 +70,7 @@
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (!res.ok && /too many|동시|Service invoked|잠시 뒤/i.test(res.error || '') && tries < 3) return retry();
+          if (res.ok) state.serverVer = res.ver || '예전 버전';
           return res;
         }, function () {
           if (tries < 3) return retry();
@@ -174,7 +176,9 @@
     if (!u) return api('home', null, { keepError: true }).then(function (res) { if (!res.ok) return handleAuthError(res); state.user = res.user; setWho(); screenMe(); });
     view('<div class="card"><h1>내 정보</h1><dl class="kv"><dt>성명</dt><dd>' + esc(u.name) + '</dd><dt>소속</dt><dd>' + esc(u.office) + '</dd><dt>사번</dt><dd>' + esc(u.empNo) + '</dd>' +
       (u.isAdmin ? '<dt>권한</dt><dd>관리자</dd>' : u.isManager ? '<dt>권한</dt><dd>관리감독자 (소속 관리)</dd>' : '') + '</dl></div>' +
-      '<a class="btn" href="#/password">비밀번호 바꾸기</a><button class="btn ghost" id="out">이 휴대폰에서 로그아웃</button><a class="btn ghost" href="#/home">홈으로</a>');
+      '<a class="btn" href="#/password">비밀번호 바꾸기</a><button class="btn ghost" id="out">이 휴대폰에서 로그아웃</button><a class="btn ghost" href="#/home">홈으로</a>' +
+      '<p class="hint" style="text-align:center;margin-top:18px">화면 ' + APP_VER + ' · 서버 ' + esc(state.serverVer || '-') +
+      (state.serverVer && state.serverVer !== APP_VER ? '<br><b style="color:var(--red)">화면과 서버 버전이 다릅니다</b>' : '') + '</p>');
     $('#out').onclick = function () { if (confirm('로그아웃할까요? 다음에 사번과 비밀번호를 다시 넣어야 합니다.')) logout(); };
   }
 
@@ -846,13 +850,37 @@
 
   // ---------------- 관리감독자: 소속 관리 (매일 TBM) ----------------
   // 관리자는 주소 뒤에 소속 이름이 붙는다 (#/manage/대전영업소), 관리감독자는 자기 소속만
-  function mgrOffice(arg) { return state.user && state.user.isAdmin ? arg : ''; }
+  // 관리감독자가 여러 소속을 관리하면(추가 관리 소속) 지금 고른 소속, 한 곳이면 ''(서버가 자기 소속으로 처리)
+  function multiOffices() { var u = state.user; return u && !u.isAdmin && u.manageOffices && u.manageOffices.length > 1 ? u.manageOffices : null; }
+  function mgrOffice(arg) {
+    if (state.user && state.user.isAdmin) return arg;
+    var m = multiOffices();
+    return m ? (m.indexOf(state.mgrSel) >= 0 ? state.mgrSel : m[0]) : '';
+  }
+  /** 소속 바꾸기 버튼 (여러 소속을 관리하는 관리감독자만) */
+  function officeSwitch() {
+    var m = multiOffices();
+    if (!m) return '';
+    var cur = mgrOffice('');
+    return '<div class="osw">' + m.map(function (o) {
+      return '<button type="button" data-o="' + esc(o) + '"' + (o === cur ? ' class="on"' : '') + '>' + esc(o.replace(/^대전충남/, '')) + '</button>';
+    }).join('') + '</div>';
+  }
+  function bindSwitch(redraw) {
+    $all('.osw button').forEach(function (b) {
+      b.onclick = function () { state.mgrSel = b.getAttribute('data-o'); state.mgrDate = ''; redraw(); };
+    });
+  }
   function mgrPath(path, arg) { var o = mgrOffice(arg); return '#' + path + (o ? '/' + encodeURIComponent(o) : ''); }
   function addDays(ymd, n) { var p = ymd.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
 
   function managerHome(res) {
+    if (res.offices && res.offices.length > 1) {   // 고른 소속의 오늘 현황으로
+      var cur = mgrOffice(''), one = res.offices.filter(function (o) { return o.office === cur; })[0] || res.offices[0];
+      res = Object.assign({}, res, one);
+    }
     var p = pct(res.submitted, res.total);
-    view('<div class="adm-title"><h1>' + esc(res.office) + '</h1><p class="muted">' + esc(res.user.name) + ' · 관리감독자</p></div>' +
+    view(officeSwitch() +'<div class="adm-title"><h1>' + esc(res.office) + '</h1><p class="muted">' + esc(res.user.name) + ' · 관리감독자</p></div>' +
       (res.user.isDemo ? '<div class="alert warn">시연 계정입니다. 화면은 볼 수 있지만 저장되지 않습니다.</div>' : '') +
       '<a class="card ring-card" href="#/manage"><div class="ring" style="--p:' + p + '"><span>' + p + '%</span></div>' +
       '<div style="flex:1"><div class="muted" style="font-size:15px">오늘 ' + esc(res.todayLabel) + ' TBM</div>' +
@@ -868,6 +896,7 @@
         (res.unreadNotices ? '<span class="count">' + res.unreadNotices + '</span>' : '') + '</a>' +
       '<a class="home-btn" href="#/report"><span class="ico">⚠️</span><span>위험·아차사고 보고<small>사진과 함께 바로 알리기</small></span></a>' +
       '</div><p style="text-align:center;margin-top:22px"><a href="#/me" class="muted">내 정보 · 비밀번호 바꾸기 · 로그아웃</a></p>');
+    bindSwitch(function () { managerHome(state.home); });
   }
 
   function screenManage(arg) {
@@ -884,7 +913,7 @@
       var excused = res.people.filter(function (x) { return x.state === 'R'; });
       var done = res.people.filter(function (x) { return x.state === 'O'; });
       var canPrev = !res.minDate || addDays(res.date, -1) >= res.minDate, canNext = res.date < res.today;
-      var html = '<h1>' + esc(res.office) + '</h1>' +
+      var html = officeSwitch() + '<h1>' + esc(res.office) + '</h1>' +
         '<div class="date-nav"><button id="dPrev"' + (canPrev ? '' : ' disabled') + '>‹ 전날</button><div><b>' + esc(res.dateLabel) + '</b><small>' +
         (isToday ? '오늘' : '지난 날') + '</small></div><button id="dNext"' + (canNext ? '' : ' disabled') + '>다음날 ›</button></div>' +
         (!isToday ? '<button class="btn ghost slim" id="dToday">오늘로 돌아가기</button>' : '') +
@@ -931,7 +960,7 @@
       html += '<a class="btn ghost" href="' + mgrPath('/periods', arg) + '">병가·휴직 기간 입력</a>' +
         (office ? '<a class="btn ghost" href="#/office/' + encodeURIComponent(office) + '">소속 주간 현황</a>' : '') +
         '<a class="btn ghost" href="#/home">홈으로</a>';
-      view(html);
+      view(html); bindSwitch(function () { screenManage(arg); });
 
       var move = function (d) { state.mgrDate = d; screenManage(arg); };
       $('#dPrev').onclick = function () { move(addDays(res.date, -1)); };
@@ -976,7 +1005,7 @@
     api('mgrPeriods', { office: office }, { keepError: true }).then(function (res) {
       if (!res.ok) return handleAuthError(res);
       var ro = res.readOnly, reason = '병가';
-      var html = '<h1>병가·휴직 기간</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · 넣은 기간에는 TBM 대상에서 빠집니다.</p>' +
+      var html = officeSwitch() + '<h1>병가·휴직 기간</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · 넣은 기간에는 TBM 대상에서 빠집니다.</p>' +
         '<h2>입력된 기간 ' + res.items.length + '건</h2><div class="card" style="padding:4px 18px">' + (res.items.length ? res.items.map(function (it) {
           return '<div class="list-row"><span><b>' + esc(it.name) + '</b> <span class="badge b-blue">' + esc(it.reason) + '</span>' +
             (it.ongoing ? ' <span class="badge b-warn">쉬는 중</span>' : '') + '<br><span class="muted" style="font-size:15px">' + esc(it.label) +
@@ -996,7 +1025,7 @@
           '<button class="btn orange" id="save">저장</button></div>';
       }
       html += '<a class="btn ghost" href="' + mgrPath('/manage', arg) + '">오늘 현황으로</a><a class="btn ghost" href="#/home">홈으로</a>';
-      view(html);
+      view(html); bindSwitch(function () { screenPeriods(arg); });
       $all('#rs button').forEach(function (b) {
         b.onclick = function () { $all('#rs button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); reason = b.getAttribute('data-r'); };
       });
@@ -1030,7 +1059,7 @@
 
   // ---------------- 직원 관리: 입사·전입·퇴사·전출·비밀번호 초기화 ----------------
   // 관리자는 소속을 주소(#/staff/대전영업소)로 받고, 등록·상세 화면은 마지막으로 연 소속을 쓴다
-  function staffOffice(arg) { var o = mgrOffice(arg); if (o) state.staffOffice = o; return state.user && state.user.isAdmin ? (o || state.staffOffice || '') : ''; }
+  function staffOffice(arg) { var o = mgrOffice(arg); if (o) state.staffOffice = o; return state.user && state.user.isAdmin ? (o || state.staffOffice || '') : o; }
   function staffBack() { return '#/staff' + (state.user && state.user.isAdmin && state.staffOffice ? '/' + encodeURIComponent(state.staffOffice) : ''); }
 
   function screenStaff(arg) {
@@ -1039,7 +1068,7 @@
     api('mgrStaff', { office: office }, { keepError: true }).then(function (res) {
       if (!res.ok) return handleAuthError(res);
       state.staff = res;
-      view('<h1>직원 관리</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · ' + res.items.length + '명 · 이름을 누르면 이동·퇴사·비밀번호 초기화</p>' +
+      view(officeSwitch() + '<h1>직원 관리</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · ' + res.items.length + '명 · 이름을 누르면 이동·퇴사·비밀번호 초기화</p>' +
         (res.readOnly ? '<div class="alert warn">시연 계정: 보기만 할 수 있습니다.</div>' : '<a class="btn orange" href="#/staffadd" style="margin:0 0 14px">＋ 직원 등록 (입사·전입)</a>') +
         '<div class="card" style="padding:4px 18px">' + res.items.map(function (x) {
           var tags = (x.sup ? ' <span class="badge b-blue">관리감독자</span>' : '') + (x.job ? ' <span class="badge b-gray">' + esc(x.job) + '</span>' : '') +
@@ -1052,11 +1081,12 @@
         }).join('') + '</div>' +
         '<p class="hint">관리감독자 본인·다른 관리감독자의 변경과 관리감독자 지정은 안전관리자가 합니다.</p>' +
         '<a class="btn ghost" href="#/home">홈으로</a>');
+      bindSwitch(function () { screenStaff(arg); });
     });
   }
 
   function screenStaffAdd() {
-    var office = state.user && state.user.isAdmin ? state.staffOffice || '' : '';
+    var office = state.user && state.user.isAdmin ? state.staffOffice || '' : mgrOffice('');
     if (state.user && state.user.isAdmin && !office) return go('/status');
     var today = state.staff ? state.staff.today : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     var job = '';
@@ -1094,7 +1124,7 @@
   function screenStaffOne(empNo) {
     var res = state.staff, x = res && res.items.filter(function (i) { return i.empNo === empNo; })[0];
     if (!x) return location.hash = staffBack();
-    var office = state.user && state.user.isAdmin ? res.office : '';
+    var office = state.user && state.user.isAdmin || multiOffices() ? res.office : '';
     var today = res.today;
     view('<h1>' + esc(x.name) + '</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · 사번 ' + esc(x.empNo) + '</p>' +
       '<div class="card"><h2 style="margin-bottom:6px">🔀 다른 소속으로 이동 (전출)</h2>' +
@@ -1103,6 +1133,7 @@
         '<button class="btn ghost" id="mvcancel" style="margin-top:0">이동 예약 취소</button>' :
       '<label class="lb" for="tdt">이동일 (새 소속 첫 근무일)</label><input type="date" id="tdt" value="' + esc(today) + '"' + (res.isAdmin ? '' : ' max="' + esc(today) + '"') + (res.minDate ? ' min="' + esc(res.minDate) + '"' : '') + '>' +
       (res.isAdmin ? '<p class="hint">앞날을 넣으면 <b>이동 예약</b>이 되고, 그날 자동으로 소속이 바뀝니다.</p>' : '') +
+      (state.user && state.user.isAdmin && !res.isAdmin ? '<div class="alert err" style="margin:10px 0 0">서버(앱스크립트)가 예전 버전이라 이동 예약을 쓸 수 없습니다. 배포 관리 → 연필 → 새 버전으로 배포해 주세요.</div>' : '') +
       '<button class="btn" id="move">이동</button>') + '</div>' +
       '<div class="card"><h2 style="margin-bottom:6px">👋 퇴사</h2>' +
       (x.until ? '<p style="margin:0">퇴사 예정: <b>' + esc(fmtDate(x.until)) + '</b>까지 근무</p><button class="btn ghost" id="undo">퇴사 취소</button>'
@@ -1146,3 +1177,4 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   route();
 })();
+
