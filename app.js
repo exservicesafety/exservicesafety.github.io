@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var CFG = window.TBM_CONFIG || {};
-  var APP_VER = 'v19';   // 앱스크립트 APP_VERSION과 같아야 함 (내 정보 화면 맨 아래에 표시)
+  var APP_VER = 'v20';   // 앱스크립트 APP_VERSION과 같아야 함 (내 정보 화면 맨 아래에 표시)
   var app = document.getElementById('app');
   var KEY = 'tbm_emp_no', TKEY = 'tbm_token';
   var state = { user: null, home: null, flow: null };
