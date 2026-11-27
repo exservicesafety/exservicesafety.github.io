@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var CFG = window.TBM_CONFIG || {};
-  var APP_VER = 'v21';   // 앱스크립트 APP_VERSION과 같아야 함 (내 정보 화면 맨 아래에 표시)
+  var APP_VER = 'v22';   // 앱스크립트 APP_VERSION과 같아야 함 (내 정보 화면 맨 아래에 표시)
   var app = document.getElementById('app');
   var KEY = 'tbm_emp_no', TKEY = 'tbm_token';
   var state = { user: null, home: null, flow: null };
@@ -183,19 +183,26 @@
   }
 
   function screenConsent() {
-    view('<div class="card"><h1>처음 오셨군요</h1>' +
-      '<p class="hint" style="margin-top:-6px">앱을 사용하기 전에 동의가 필요합니다.</p>' +
-      '<div class="privacy">[개인정보 수집·이용 동의]\n' +
-      '1. 수집 항목: 사번, 성명, 소속 영업소, TBM 참여 기록(교대조, 제출 시각, 체크리스트 응답, 근무 적합 여부(음주·발열·약물 복용) 자가 확인 결과), 위험·아차사고 보고 내용\n' +
-      '2. 수집·이용 목적: 작업 전 안전점검회의(TBM) 참여 기록 및 안전보건 관리\n' +
-      '3. 보유·이용 기간: 5년 (안전보건 확보의무 이행 증빙) 후 파기\n' +
-      '4. 동의를 거부할 수 있으며, 거부 시 기존 방식(서면)으로 TBM에 참여합니다.</div>' +
-      '<label class="check"><input type="checkbox" id="agree"> 위 내용에 동의합니다.</label>' +
+    view('<div class="card"><h1>개인정보 동의</h1>' +
+      '<p class="hint" style="margin-top:-6px">TBM을 하기 전에 두 가지 모두 동의가 필요합니다. (11월 동의 문구가 바뀌어 다시 받습니다)</p>' +
+      '<div class="privacy">[1. 개인정보 수집·이용 동의 (필수)]\n' +
+      '① 수집 항목: 사번, 성명, 소속, TBM 참여 기록(교대조, 제출 시각, 점검 응답·특이사항), 근무 제외 등록 날짜, 위험·아차사고 보고 내용\n' +
+      '② 목적: 작업 전 안전점검회의(TBM) 참여 기록 및 안전보건 관리\n' +
+      '③ 저장 위치: 구글 클라우드(대전충남권역본부 안전관리 전용 계정)\n' +
+      '④ 보유 기간: 전자자료는 시범운영 종료(2026년 12월 말) 후 파기, TBM 실시 결과 출력본은 중대재해처벌법에 따른 증빙으로 5년 보관 후 파기\n' +
+      '⑤ 동의를 거부할 수 있으며, 거부 시 기존 방식(서면)으로 TBM에 참여합니다.</div>' +
+      '<label class="check"><input type="checkbox" id="agree1"> 위 개인정보 수집·이용에 동의합니다.</label>' +
+      '<div class="privacy" style="margin-top:14px">[2. 민감정보(건강) 처리 동의 (필수)]\n' +
+      '① 항목: 작업 전 건강상태 자가 확인 결과(음주·발열·약물 복용 등으로 작업에 지장이 있는지 예/아니오)\n' +
+      '② 목적: 작업 가능 여부 확인 및 관리감독자 조치\n' +
+      '③ 저장 위치·보유 기간: 위 1번과 같음\n' +
+      '④ 동의를 거부할 수 있으며, 거부 시 기존 방식(서면)으로 TBM에 참여합니다.</div>' +
+      '<label class="check"><input type="checkbox" id="agree2"> 위 민감정보(건강) 처리에 동의합니다.</label>' +
       '<button class="btn" id="ok">동의하고 시작</button>' +
       '<button class="btn ghost" id="other">다른 사번으로 로그인</button></div>');
     $('#ok').onclick = function () {
-      if (!$('#agree').checked) return toast('동의에 체크해 주세요.');
-      api('consent').then(function (res) { if (res.ok) { state.user = res.user; setWho(); go('/home'); } });
+      if (!$('#agree1').checked || !$('#agree2').checked) return toast('두 가지 모두 체크해 주세요.');
+      api('consent', { agreeInfo: true, agreeHealth: true }).then(function (res) { if (res.ok) { state.user = res.user; setWho(); go('/home'); } });
     };
     $('#other').onclick = logout;
   }
@@ -233,13 +240,13 @@
           '<p class="hint" style="text-align:center;margin:-4px 0 0">' + (daily ? '내일 출근하면 다시 참여합니다'
             : '이번 주 ' + esc(res.weekLabel) + ' · 다음 주 월요일부터 다시 참여합니다') + '</p>';
       } else if (res.offToday) {
-        main = '<a class="home-btn off" href="#/tbm"><span class="ico">🏖️</span><span>오늘은 ' + esc(rlabel(res.offToday.reason)) + '(으)로 등록됨' +
+        main = '<a class="home-btn off" href="#/tbm"><span class="ico">🏖️</span><span>오늘은 "' + esc(res.offToday.reason) + '"로 등록됨' +
           '<small>' + esc(res.weekLabel) + ' · 출근했다면 눌러서 TBM 참여</small></span></a>';
       } else {
         main = '<a class="home-btn main" href="#/tbm"><span class="ico">✅</span><span>' + unit + ' TBM 참여<small>' +
           esc(res.weekLabel) + ' · 아직 참여하지 않았습니다</small></span></a>';
       }
-      if (res.canOff) main += '<a class="home-btn" href="#/off"><span class="ico">🗓️</span><span>쉬는 날 등록<small>휴무·연차·휴직 (앞뒤 7일)</small></span></a>';
+      if (res.canOff) main += '<a class="home-btn" href="#/off"><span class="ico">🗓️</span><span>쉬는 날 등록<small>근무하지 않는 날 (앞뒤 7일)</small></span></a>';
       if (res.user.isManager) main += '<a class="home-btn" href="#/manage"><span class="ico">📝</span><span>소속 관리 (미리 보기)<small>' +
         esc(fmtDate(res.dailyFrom || '')) + '부터 관리감독자는 TBM 대신 이 화면을 씁니다</small></span></a>';
       var recent = res.recent.length ? '<div class="card" style="margin:0;padding:14px 18px"><b style="font-size:16px">최근 제출</b><ul class="recent">' +
@@ -468,7 +475,7 @@
     var btn = $('#next'); btn.disabled = true; btn.textContent = '제출 중...';
     api('submit', {
       ticket: f.begin.ticket, health: f.health, remarks: f.remarks,
-      answers: f.answers, supAnswers: f.supAnswers, device: navigator.userAgent,
+      answers: f.answers, supAnswers: f.supAnswers,
     }, { text: '제출하고 있습니다' }).then(function (res) {
       if (!res.ok) { btn.disabled = false; btn.textContent = '제출하기'; return; }
       if (res.duplicate) { toast(res.message, true); state.flow = null; return go('/home'); }
@@ -664,7 +671,7 @@
       '<a class="card ring-card" href="#/status"><div class="ring" style="--p:' + p + '"><span>' + p + '%</span></div>' +
       '<div style="flex:1"><div class="muted" style="font-size:15px">' + (daily ? '오늘 ' + esc(res.todayLabel) + ' 권역 제출 현황' : '권역 전체 제출 현황 · ' + esc(res.week.title.split(' · ')[0])) + '</div>' +
       '<b style="font-size:21px">' + res.submitted + ' / ' + res.total + '명 제출</b><div class="muted">' +
-      (daily ? '아직 ' + (res.total - res.submitted) + '명 · 사유(비번 등) ' + res.excused + '명' : '미제출 ' + (res.total - res.submitted) + '명') +
+      (daily ? '아직 ' + (res.total - res.submitted) + '명 · 근무 제외 ' + res.excused + '명' : '미제출 ' + (res.total - res.submitted) + '명') +
       '</div></div><span class="chev">›</span></a>' +
       '<div class="home-grid">' +
       '<a class="home-btn" href="#/status"><span class="ico">📊</span><span>권역 현황<small>영업소별 제출률 · 미제출자</small></span></a>' +
@@ -696,7 +703,7 @@
           ? '<div class="stat-dark"><div><div class="lbl">주간 참여율 (매일 TBM)</div><div class="big">' + p + '%</div>' +
             '<div class="sub">' + res.submitted + ' / ' + res.total + '건 제출 · 사유 ' + res.excused + '건 · ' + (res.week.closed ? '마감됨' : '진행 중') + '</div></div>' +
             '<div style="text-align:right"><div class="lbl">미실시</div><div class="mid">' + res.missing + '건</div></div></div>' +
-            '<p class="hint" style="margin:-4px 2px 12px">건 = 사람 × 날. 비번·연차 등 사유를 넣은 날은 빼고, 오늘 아직 안 한 사람은 미실시로 세지 않습니다.</p>'
+            '<p class="hint" style="margin:-4px 2px 12px">건 = 사람 × 날. 근무 제외로 넣은 날은 빼고, 오늘 아직 안 한 사람은 미실시로 세지 않습니다.</p>'
           : '<div class="stat-dark"><div><div class="lbl">권역 전체 제출률</div><div class="big">' + p + '%</div>' +
             '<div class="sub">' + res.submitted + ' / ' + res.total + '명 제출 · ' + (res.week.closed ? '마감됨' : '진행 중') + '</div></div>' +
             '<div style="text-align:right"><div class="lbl">미제출</div><div class="mid">' + (res.total - res.submitted) + '명</div></div></div>') +
@@ -760,7 +767,7 @@
     var rows = res.people.map(function (m) {
       return '<tr><td class="nm">' + esc(m.name) + (m.firstUse ? '<br><small class="muted">첫 사용 전</small>' : '') + '</td>' + m.cells.map(function (c) {
         if (c.s === 'O') return '<td class="c o' + (c.bad ? ' bad' : '') + '" title="' + esc(c.t) + '">○</td>';
-        if (c.s === 'R') return '<td class="c rs">' + esc(String(c.r).slice(0, 2)) + '</td>';
+        if (c.s === 'R') return '<td class="c rs">' + esc(rlabel(String(c.r)).slice(0, 2)) + '</td>';
         if (c.s === 'X') return '<td class="c x">✕</td>';
         if (c.s === 'W') return '<td class="c w">·</td>';
         return '<td class="c"></td>';
@@ -771,20 +778,20 @@
       '<div style="text-align:right"><div class="lbl">미실시</div><div class="mid">' + res.missing + '건</div></div></div>' +
       '<div class="card" style="padding:12px 8px"><table class="wk-grid"><thead><tr><th class="nm">이름</th>' + head + '</tr></thead><tbody>' +
       (rows || '<tr><td colspan="8" class="muted">대상자가 없습니다.</td></tr>') + '</tbody></table>' +
-      '<p class="legend"><span class="o">○</span> 제출 <span class="x">✕</span> 미실시 <span class="rs">비번</span> 사유 · 오늘 아직 · <span class="o bad">○</span> 건강 지장·아니오</p></div>' +
+      '<p class="legend"><span class="o">○</span> 제출 <span class="x">✕</span> 미실시 <span class="rs">제외</span> 근무 제외 · 오늘 아직 · <span class="o bad">○</span> 건강 지장·아니오</p></div>' +
       '<a class="btn" href="#/manage/' + encodeURIComponent(res.office) + '">날짜별 사유 입력 (관리감독자 대신)</a>' +
-      '<a class="btn ghost" href="#/periods/' + encodeURIComponent(res.office) + '">병가·휴직 기간</a>' +
+      '<a class="btn ghost" href="#/periods/' + encodeURIComponent(res.office) + '">기간 입력</a>' +
       '<a class="btn ghost" href="#/staff/' + encodeURIComponent(res.office) + '">직원 관리 (입사·퇴사·전보)</a>' +
       '<a class="btn ghost" href="#/status">권역 현황으로</a>');
   }
 
   // ---------------- 근무자: 쉬는 날 등록 (앞뒤 7일, 등록하면 바로 인정) ----------------
-  function rlabel(r) { return r === '비번·휴무' ? '휴무' : r; }
+  function rlabel(r) { return r === '비번·휴무' ? '휴무' : r === '근무 제외' ? '제외' : r; }
 
   function screenOff() {
     api('myOff', null, { keepError: true }).then(function (res) {
       if (!res.ok) return handleAuthError(res);
-      var byDay = {}, picked = {}, reason = null;
+      var byDay = {}, picked = {}, reason = res.reasons.length === 1 ? res.reasons[0] : null;
       res.days.forEach(function (x) { byDay[x.d] = x; });
       // 달력: 첫 날이 속한 주 월요일 ~ 마지막 날이 속한 주 일요일
       var first = res.days[0].d, last = res.days[res.days.length - 1].d;
@@ -803,11 +810,11 @@
       }
       var mine = res.days.filter(function (x) { return x.reason; });
       view('<h1>쉬는 날 등록</h1><p class="hint" style="margin-top:-6px">쉬는 날을 눌러 고르고 사유를 저장하세요. ' + esc(fmtDate(res.from)) + ' ~ ' + esc(fmtDate(res.to)) +
-        '까지만 됩니다.<br>병가·장기 휴직은 <b>소장님</b>께 말씀하세요.</p>' +
+        '까지만 됩니다.<br>오래 쉬는 경우는 <b>소장님</b>께 말씀하세요.</p>' +
         '<div class="card cal-card"><div class="cal">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (w) { return '<span class="wd">' + w + '</span>'; }).join('') + cells + '</div>' +
-        '<p class="legend" style="margin-top:8px"><span class="o">TBM</span> 한 날 · <span class="rs">휴무</span> 등록된 날 · 회색은 등록 불가</p></div>' +
+        '<p class="legend" style="margin-top:8px"><span class="o">TBM</span> 한 날 · <span class="rs">제외</span> 등록된 날 · 회색은 등록 불가</p></div>' +
         '<div class="card"><b>사유</b><div class="chips" id="rs" style="margin-top:10px">' + res.reasons.map(function (r) {
-          return '<button type="button" data-r="' + esc(r) + '">' + esc(rlabel(r)) + '</button>';
+          return '<button type="button" data-r="' + esc(r) + '"' + (r === reason ? ' class="on"' : '') + '>' + esc(r) + '</button>';
         }).join('') + '</div><button class="btn orange" id="save" disabled>날짜를 먼저 고르세요</button></div>' +
         '<h2>등록한 날 ' + mine.length + '일</h2><div class="card" style="padding:4px 18px">' + (mine.length ? mine.map(function (x) {
           return '<div class="list-row"><span><b>' + esc(x.label) + '</b> <span class="badge b-blue">' + esc(rlabel(x.reason)) + '</span>' +
@@ -817,7 +824,7 @@
       function refresh() {
         var n = Object.keys(picked).length, btn = $('#save');
         btn.disabled = !n;
-        btn.textContent = !n ? '날짜를 먼저 고르세요' : !reason ? n + '일 · 사유를 고르세요' : n + '일을 "' + rlabel(reason) + '"(으)로 저장';
+        btn.textContent = !n ? '날짜를 먼저 고르세요' : !reason ? n + '일 · 사유를 고르세요' : n + '일을 "' + reason + '"로 저장';
       }
       $all('.cd.free').forEach(function (b) {
         b.onclick = function () {
@@ -888,9 +895,9 @@
       (res.excused ? ' · 쉬는 사람 ' + res.excused + '명' : '') + '</div></div><span class="chev">›</span></a>' +
       (res.risk ? '<a class="alert err" style="display:block;text-decoration:none" href="#/manage">⚠️ 오늘 건강 지장·\'아니오\' 응답 ' + res.risk + '건 — 눌러서 확인</a>' : '') +
       '<div class="home-grid">' +
-      '<a class="home-btn main' + (res.waiting ? ' has-count' : '') + '" href="#/manage"><span class="ico">📝</span><span>오늘 현황 보기<small>TBM 안 한 사람에게 비번·연차 등 사유 넣기</small></span>' +
+      '<a class="home-btn main' + (res.waiting ? ' has-count' : '') + '" href="#/manage"><span class="ico">📝</span><span>오늘 현황 보기<small>TBM 안 한 사람에게 근무 제외 넣기</small></span>' +
         (res.waiting ? '<span class="count">' + res.waiting + '</span>' : '') + '</a>' +
-      '<a class="home-btn" href="#/periods"><span class="ico">🗓️</span><span>병가·휴직 기간 입력<small>며칠씩 쉬는 사람은 한 번에</small></span></a>' +
+      '<a class="home-btn" href="#/periods"><span class="ico">🗓️</span><span>기간 입력<small>며칠씩 근무하지 않는 사람은 한 번에</small></span></a>' +
       '<a class="home-btn" href="#/staff"><span class="ico">👥</span><span>직원 관리<small>입사·퇴사·전보 · 비밀번호 초기화</small></span></a>' +
       '<a class="home-btn" href="#/notices"><span class="ico">📢</span><span>공지사항<small>안전수칙·전달사항</small></span>' +
         (res.unreadNotices ? '<span class="count">' + res.unreadNotices + '</span>' : '') + '</a>' +
@@ -935,7 +942,7 @@
           }).join('') + '</div>';
         if (!ro) {
           html += '<div class="card" id="reasonBox"><b>사유 고르기</b><div class="chips" id="rs" style="margin-top:10px">' +
-            res.reasons.map(function (r) { return '<button type="button" data-r="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') +
+            res.reasons.map(function (r) { return '<button type="button" data-r="' + esc(r) + '"' + (res.reasons.length === 1 ? ' class="on"' : '') + '>' + esc(r) + '</button>'; }).join('') +
             '</div><button class="btn orange" id="saveR" disabled>사람을 먼저 고르세요</button></div>';
         }
       } else {
@@ -945,7 +952,7 @@
       html += '<h2>사유 입력됨 ' + excused.length + '명</h2><div class="card" style="padding:4px 18px">' + (excused.length ? excused.map(function (x) {
         return '<div class="list-row"><span><b>' + esc(x.name) + '</b> <span class="badge b-blue">' + esc(x.reason) + '</span>' + (x.self ? ' <span class="badge b-gray">본인 등록</span>' : '') +
           (x.absFrom !== x.absTo ? '<br><span class="muted" style="font-size:14px">' + esc(fmtDate(x.absFrom)) + ' ~ ' + esc(fmtDate(x.absTo)) + ' (기간)</span>' : '') +
-          (x.memo && x.memo !== '본인 등록' ? '<br><span class="muted" style="font-size:14px">' + esc(x.memo) + '</span>' : '') + '</span>' +
+          '</span>' +
           (x.canCancel && !ro ? '<button class="mini" data-cancel="' + esc(x.absId) + '" data-name="' + esc(x.name) + '" data-reason="' + esc(x.reason) + '">취소</button>' : '') + '</div>';
       }).join('') : '<p class="muted">없습니다.</p>') + '</div>';
       // 3) 제출한 사람 (건강 지장·아니오는 내용까지)
@@ -957,7 +964,7 @@
           (x.noText ? '<div class="notice-body" style="font-size:15px;margin-top:6px">' + esc(x.noText) + '</div>' : '') +
           (x.remarks ? '<div class="alert info" style="margin:8px 0 0;font-size:15px">특이사항: ' + esc(x.remarks) + '</div>' : '') + '</div>';
       }).join('') : '<p class="muted">아직 없습니다.</p>') + '</div>';
-      html += '<a class="btn ghost" href="' + mgrPath('/periods', arg) + '">병가·휴직 기간 입력</a>' +
+      html += '<a class="btn ghost" href="' + mgrPath('/periods', arg) + '">기간 입력</a>' +
         (office ? '<a class="btn ghost" href="#/office/' + encodeURIComponent(office) + '">소속 주간 현황</a>' : '') +
         '<a class="btn ghost" href="#/home">홈으로</a>';
       view(html); bindSwitch(function () { screenManage(arg); });
@@ -966,7 +973,7 @@
       $('#dPrev').onclick = function () { move(addDays(res.date, -1)); };
       $('#dNext').onclick = function () { move(addDays(res.date, 1)); };
       if ($('#dToday')) $('#dToday').onclick = function () { move(res.today); };
-      var reason = null;
+      var reason = res.reasons.length === 1 ? res.reasons[0] : null;
       function picked() { return $all('.pick').filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); }
       function refresh() {
         var n = picked().length, btn = $('#saveR');
@@ -974,7 +981,7 @@
         if ($('#selAll')) $('#selAll').checked = n > 0 && n === $all('.pick').length;
         if (!btn) return;
         btn.disabled = !n;
-        btn.textContent = !n ? '사람을 먼저 고르세요' : !reason ? n + '명 · 사유를 고르세요' : n + '명을 "' + reason + '"(으)로 저장';
+        btn.textContent = !n ? '사람을 먼저 고르세요' : !reason ? n + '명 · 사유를 고르세요' : n + '명을 "' + reason + '"로 저장';
       }
       $all('.pick').forEach(function (x) { x.onchange = refresh; });
       if ($('#selAll')) $('#selAll').onchange = function () { var on = this.checked; $all('.pick').forEach(function (x) { x.checked = on; }); refresh(); };
@@ -1004,12 +1011,12 @@
     if (state.user && state.user.isAdmin && !office) return go('/status');
     api('mgrPeriods', { office: office }, { keepError: true }).then(function (res) {
       if (!res.ok) return handleAuthError(res);
-      var ro = res.readOnly, reason = '병가';
-      var html = officeSwitch() + '<h1>병가·휴직 기간</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · 넣은 기간에는 TBM 대상에서 빠집니다.</p>' +
+      var ro = res.readOnly, reason = res.reasons[0];
+      var html = officeSwitch() + '<h1>기간 입력</h1><p class="hint" style="margin-top:-6px">' + esc(res.office) + ' · 며칠씩 근무하지 않는 사람. 넣은 기간에는 TBM 대상에서 빠집니다.</p>' +
         '<h2>입력된 기간 ' + res.items.length + '건</h2><div class="card" style="padding:4px 18px">' + (res.items.length ? res.items.map(function (it) {
           return '<div class="list-row"><span><b>' + esc(it.name) + '</b> <span class="badge b-blue">' + esc(it.reason) + '</span>' +
-            (it.ongoing ? ' <span class="badge b-warn">쉬는 중</span>' : '') + '<br><span class="muted" style="font-size:15px">' + esc(it.label) +
-            (it.memo ? ' · ' + esc(it.memo) : '') + '</span></span><span class="btns">' +
+            (it.ongoing ? ' <span class="badge b-warn">진행 중</span>' : '') + '<br><span class="muted" style="font-size:15px">' + esc(it.label) +
+            '</span></span><span class="btns">' +
             (!ro && it.canEnd ? '<button class="mini" data-end="' + esc(it.id) + '" data-name="' + esc(it.name) + '">복귀</button>' : '') +
             (!ro && it.canCancel ? '<button class="mini red" data-cancel="' + esc(it.id) + '" data-name="' + esc(it.name) + '">취소</button>' : '') + '</span></div>';
         }).join('') : '<p class="muted">없습니다.</p>') + '</div>';
@@ -1019,9 +1026,8 @@
           '<label class="lb">사유</label><div class="chips" id="rs">' + res.reasons.map(function (r) {
             return '<button type="button" data-r="' + esc(r) + '"' + (r === reason ? ' class="on"' : '') + '>' + esc(r) + '</button>';
           }).join('') + '</div>' +
-          '<label class="lb" for="from">쉬기 시작하는 날</label><input type="date" id="from" value="' + esc(res.today) + '"' + (res.minDate ? ' min="' + esc(res.minDate) + '"' : '') + '>' +
-          '<label class="lb" for="to">마지막으로 쉬는 날</label><input type="date" id="to" value="' + esc(res.today) + '">' +
-          '<label class="lb" for="memo">메모 (선택)</label><input type="text" id="memo" maxlength="100" placeholder="예: 허리 치료">' +
+          '<label class="lb" for="from">시작일</label><input type="date" id="from" value="' + esc(res.today) + '"' + (res.minDate ? ' min="' + esc(res.minDate) + '"' : '') + '>' +
+          '<label class="lb" for="to">마지막 날</label><input type="date" id="to" value="' + esc(res.today) + '">' +
           '<button class="btn orange" id="save">저장</button></div>';
       }
       html += '<a class="btn ghost" href="' + mgrPath('/manage', arg) + '">오늘 현황으로</a><a class="btn ghost" href="#/home">홈으로</a>';
@@ -1037,7 +1043,7 @@
         if (to < from) return toast('마지막 날이 시작일보다 앞입니다.');
         var name = $("#pwho").selectedOptions[0].textContent;
         if (!confirm(name + '님\n' + reason + ' · ' + fmtDate(from) + ' ~ ' + fmtDate(to) + '\n저장할까요?')) return;
-        api('mgrAbsence', { office: office, empNo: who, reason: reason, from: from, to: to, memo: $('#memo').value }, { text: '저장하고 있습니다' }).then(function (r) {
+        api('mgrAbsence', { office: office, empNo: who, reason: reason, from: from, to: to }, { text: '저장하고 있습니다' }).then(function (r) {
           if (!r.ok) return;
           toast(r.duplicate ? '이미 들어 있는 기간입니다.' : '저장했습니다.', true); screenPeriods(arg);
         });
